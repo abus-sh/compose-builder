@@ -1,6 +1,7 @@
 use anyhow::Result;
 use clap::Parser;
 use compose_builder::collect::collect_files;
+use env_logger::Env;
 
 /// Generate compose2nix modules from compose files
 #[derive(Parser, Debug)]
@@ -16,6 +17,8 @@ struct Args {
 }
 
 fn main() -> Result<()> {
+    env_logger::Builder::from_env(Env::default().default_filter_or("warn")).init();
+
     let args = Args::parse();
 
     let files = collect_files(&args.directory)?;

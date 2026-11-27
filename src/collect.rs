@@ -3,6 +3,7 @@ use std::{
     str::FromStr,
 };
 
+use log::{trace, warn};
 use serde::Deserialize;
 use strum::EnumString;
 use thiserror::Error;
@@ -90,20 +91,35 @@ pub fn collect_files(root_dir: &str) -> Result<Vec<FileInfo>, CollectError> {
 
     for entry in WalkDir::new(root_dir) {
         let entry = entry?;
+        trace!("Processing {}", entry.path().to_string_lossy());
 
         let file_name = match FileName::from_str(&entry.file_name().to_string_lossy()) {
             Ok(f) => f,
             Err(_) => continue,
         };
 
+        // Warn on secret tag.
+        if let Some(tag) = file_name.tag.as_deref()
+            && (tag == "secret" || tag == "secrets")
+        {
+            warn!(
+                "Secret file found. Don't commit this to git! {:?}",
+                entry.path()
+            );
+        }
+
         let specialisation: Option<_> = if let Some(tag) = file_name.tag.as_deref() {
             // If the tag is a valid spec, use that. Otherwise, read the file to look for a spec.
             if let Ok(spec) = Specialisation::from_str(tag) {
+                trace!("Using spec from filename: {:?}", spec);
                 Some(spec)
             } else {
+                trace!("Invalid spec in filename, checking file.");
                 get_spec_from_file(entry.path())?
             }
         } else {
+            trace!("No spec in filename, checking file.");
+
             // If there is no tag, read the file to check for a spec.
             get_spec_from_file(entry.path())?
         };
@@ -122,6 +138,8 @@ pub fn collect_files(root_dir: &str) -> Result<Vec<FileInfo>, CollectError> {
 /// Given a path, read the file and extract the specialisation using the `x-compose-builder-spec`
 /// key. If no specialisation exists, return Ok(None).
 fn get_spec_from_file<P: AsRef<Path>>(path: P) -> Result<Option<Specialisation>, CollectError> {
+    trace!("Opening file {}", path.as_ref().to_string_lossy());
+
     let contents = std::fs::read_to_string(path)?;
     get_spec_from_str(&contents)
 }
@@ -129,7 +147,7 @@ fn get_spec_from_file<P: AsRef<Path>>(path: P) -> Result<Option<Specialisation>,
 /// Given a YAML string, extract the specialisation using the `x-compose-builder-spec` key. If no
 /// specialisation exists, return Ok(None).
 fn get_spec_from_str(text: &str) -> Result<Option<Specialisation>, CollectError> {
-    #[derive(Deserialize)]
+    #[derive(Deserialize, Debug)]
     struct StrSpec<'a> {
         #[serde(rename = "x-compose-builder-spec")]
         spec: Option<&'a str>,
@@ -138,6 +156,8 @@ fn get_spec_from_str(text: &str) -> Result<Option<Specialisation>, CollectError>
     // Check if `x-compose-builder-spec` is present. If it isn't, assume no spec. If it is, require
     // it to be a valid spec.
     let str_spec: StrSpec = serde_saphyr::from_str(text)?;
+
+    trace!("Read spec: {:?}", str_spec);
 
     // If a spec was read, make sure it's valid. If it wasn't, assume no spec.
     Ok(if let Some(s) = str_spec.spec {
