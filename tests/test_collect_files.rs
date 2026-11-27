@@ -38,7 +38,7 @@ fn test_collect_files_1() {
             service_name: "foo".to_string(),
             path: PathBuf::from(r"tests/compose1/compose.foo.dev.yaml"),
             tag: Some("dev".to_string()),
-            specialisation: Some(Specialisation::Development),
+            specialisation: Specialisation::Development,
         }
     );
 }
@@ -54,13 +54,13 @@ fn test_collect_files_2() {
             service_name: "bar".to_string(),
             path: PathBuf::from(r"tests/compose2/compose.bar.prod.yaml"),
             tag: Some("prod".to_string()),
-            specialisation: Some(Specialisation::Production),
+            specialisation: Specialisation::Production,
         },
         FileInfo {
             service_name: "foo".to_string(),
             path: PathBuf::from(r"tests/compose2/compose.foo.dev.yaml"),
             tag: Some("dev".to_string()),
-            specialisation: Some(Specialisation::Development),
+            specialisation: Specialisation::Development,
         },
     ];
 
@@ -78,25 +78,25 @@ fn test_collect_files_3() {
             service_name: "foo".to_string(),
             path: PathBuf::from(r"tests/compose3/compose.foo.yaml"),
             tag: None,
-            specialisation: None,
+            specialisation: Specialisation::All,
         },
         FileInfo {
             service_name: "foo".to_string(),
             path: PathBuf::from(r"tests/compose3/compose.foo.dev.yaml"),
             tag: Some("dev".to_string()),
-            specialisation: Some(Specialisation::Development),
+            specialisation: Specialisation::Development,
         },
         FileInfo {
             service_name: "foo".to_string(),
             path: PathBuf::from(r"tests/compose3/compose.foo.prod.yaml"),
             tag: Some("prod".to_string()),
-            specialisation: Some(Specialisation::Production),
+            specialisation: Specialisation::Production,
         },
         FileInfo {
             service_name: "foo".to_string(),
             path: PathBuf::from(r"tests/compose3/compose.foo.secret.yaml"),
             tag: Some("secret".to_string()),
-            specialisation: Some(Specialisation::Production),
+            specialisation: Specialisation::Production,
         },
     ];
 

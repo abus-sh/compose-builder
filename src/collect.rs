@@ -9,13 +9,17 @@ use strum::EnumString;
 use thiserror::Error;
 use walkdir::WalkDir;
 
-#[derive(Debug, PartialEq, EnumString, Clone)]
+#[derive(Debug, PartialEq, EnumString, Clone, Default)]
 pub enum Specialisation {
     #[strum(ascii_case_insensitive, serialize = "dev", serialize = "development")]
     Development,
 
     #[strum(ascii_case_insensitive, serialize = "prod", serialize = "production")]
     Production,
+
+    #[strum(disabled)]
+    #[default]
+    All,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -23,7 +27,7 @@ pub struct FileInfo {
     pub service_name: String,
     pub path: PathBuf,
     pub tag: Option<String>,
-    pub specialisation: Option<Specialisation>,
+    pub specialisation: Specialisation,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -108,11 +112,11 @@ pub fn collect_files(root_dir: &str) -> Result<Vec<FileInfo>, CollectError> {
             );
         }
 
-        let specialisation: Option<_> = if let Some(tag) = file_name.tag.as_deref() {
+        let specialisation = if let Some(tag) = file_name.tag.as_deref() {
             // If the tag is a valid spec, use that. Otherwise, read the file to look for a spec.
             if let Ok(spec) = Specialisation::from_str(tag) {
                 trace!("Using spec from filename: {:?}", spec);
-                Some(spec)
+                spec
             } else {
                 trace!("Invalid spec in filename, checking file.");
                 get_spec_from_file(entry.path())?
@@ -137,7 +141,7 @@ pub fn collect_files(root_dir: &str) -> Result<Vec<FileInfo>, CollectError> {
 
 /// Given a path, read the file and extract the specialisation using the `x-compose-builder-spec`
 /// key. If no specialisation exists, return Ok(None).
-fn get_spec_from_file<P: AsRef<Path>>(path: P) -> Result<Option<Specialisation>, CollectError> {
+fn get_spec_from_file<P: AsRef<Path>>(path: P) -> Result<Specialisation, CollectError> {
     trace!("Opening file {}", path.as_ref().to_string_lossy());
 
     let contents = std::fs::read_to_string(path)?;
@@ -146,7 +150,7 @@ fn get_spec_from_file<P: AsRef<Path>>(path: P) -> Result<Option<Specialisation>,
 
 /// Given a YAML string, extract the specialisation using the `x-compose-builder-spec` key. If no
 /// specialisation exists, return Ok(None).
-fn get_spec_from_str(text: &str) -> Result<Option<Specialisation>, CollectError> {
+fn get_spec_from_str(text: &str) -> Result<Specialisation, CollectError> {
     #[derive(Deserialize, Debug)]
     struct StrSpec<'a> {
         #[serde(rename = "x-compose-builder-spec")]
@@ -161,9 +165,9 @@ fn get_spec_from_str(text: &str) -> Result<Option<Specialisation>, CollectError>
 
     // If a spec was read, make sure it's valid. If it wasn't, assume no spec.
     Ok(if let Some(s) = str_spec.spec {
-        Some(Specialisation::from_str(s)?)
+        Specialisation::from_str(s)?
     } else {
-        None
+        Specialisation::All
     })
 }
 
@@ -231,30 +235,26 @@ mod tests {
         // Valid cases
         let yaml_str = "";
         let spec = get_spec_from_str(yaml_str).expect("unable to parse valid yaml");
-        assert!(spec.is_none(), "spec was returned for no spec");
+        assert_eq!(
+            spec,
+            Specialisation::All,
+            "non-all spec was returned for no spec"
+        );
 
         let yaml_str = "x-compose-builder-spec: dev";
-        let spec = get_spec_from_str(yaml_str)
-            .expect("unable to parse valid yaml")
-            .expect("no spec returned for dev spec");
+        let spec = get_spec_from_str(yaml_str).expect("unable to parse valid yaml");
         assert_eq!(spec, Specialisation::Development);
 
         let yaml_str = "x-compose-builder-spec: prod";
-        let spec = get_spec_from_str(yaml_str)
-            .expect("unable to parse valid yaml")
-            .expect("no spec returned for prod spec");
+        let spec = get_spec_from_str(yaml_str).expect("unable to parse valid yaml");
         assert_eq!(spec, Specialisation::Production);
 
         let yaml_str = "x-compose-builder-spec: development";
-        let spec = get_spec_from_str(yaml_str)
-            .expect("unable to parse valid yaml")
-            .expect("no spec returned for dev spec");
+        let spec = get_spec_from_str(yaml_str).expect("unable to parse valid yaml");
         assert_eq!(spec, Specialisation::Development);
 
         let yaml_str = "x-compose-builder-spec: production";
-        let spec = get_spec_from_str(yaml_str)
-            .expect("unable to parse valid yaml")
-            .expect("no spec returned for prod spec");
+        let spec = get_spec_from_str(yaml_str).expect("unable to parse valid yaml");
         assert_eq!(spec, Specialisation::Production);
 
         let yaml_str = r"x-compose-builder-spec: prod
@@ -264,9 +264,7 @@ services:
     environment:
       NUMBER=42
 ";
-        let spec = get_spec_from_str(yaml_str)
-            .expect("unable to parse valid yaml")
-            .expect("no spec returned for prod spec");
+        let spec = get_spec_from_str(yaml_str).expect("unable to parse valid yaml");
         assert_eq!(spec, Specialisation::Production);
 
         // Invalid cases
