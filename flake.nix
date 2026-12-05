@@ -8,6 +8,12 @@
       url = "github:rustsec/advisory-db";
       flake = false;
     };
+
+    compose2nix = {
+      url = "github:aksiksi/compose2nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.onchg.inputs.nix-pre-commit.inputs.flake-utils.follows = "flake-utils";
+    };
   };
 
   outputs =
@@ -17,6 +23,7 @@
       crane,
       flake-utils,
       advisory-db,
+      compose2nix,
       ...
     }:
     flake-utils.lib.eachDefaultSystem (
@@ -135,7 +142,7 @@
           checks = self.checks.${system};
 
           packages = [
-
+            compose2nix.packages.${system}.default
           ];
         };
       }

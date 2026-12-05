@@ -22,6 +22,22 @@ pub enum Specialisation {
     All,
 }
 
+impl Specialisation {
+    pub fn include_in_dev(&self) -> bool {
+        match self {
+            Self::Development | Self::All => true,
+            Self::Production => false,
+        }
+    }
+
+    pub fn include_in_prod(&self) -> bool {
+        match self {
+            Self::Production | Self::All => true,
+            Self::Development => false,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub struct FileInfo {
     pub service_name: String,

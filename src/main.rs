@@ -14,6 +14,10 @@ struct Args {
     /// Name of the project for compose2nix
     #[arg(short, long)]
     project: String,
+
+    /// Directory to write nix files to
+    #[arg(short, long, default_value = "output")]
+    output_dir: String,
 }
 
 fn main() -> Result<()> {
