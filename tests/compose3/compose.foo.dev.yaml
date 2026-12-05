@@ -1,4 +1,4 @@
 services:
   foo:
     environment:
-      FOO=bar
+      FOO: "bar"
