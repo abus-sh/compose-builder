@@ -1,6 +1,6 @@
 use anyhow::Result;
 use clap::Parser;
-use compose_builder::collect::collect_files;
+use compose_builder::{builder::build_services, collect::collect_files};
 use env_logger::Env;
 
 /// Generate compose2nix modules from compose files
@@ -14,6 +14,10 @@ struct Args {
     /// Name of the project for compose2nix
     #[arg(short, long)]
     project: String,
+
+    /// Directory to write nix files to
+    #[arg(short, long, default_value = "output")]
+    output_dir: String,
 }
 
 fn main() -> Result<()> {
@@ -21,10 +25,10 @@ fn main() -> Result<()> {
 
     let args = Args::parse();
 
+    std::fs::create_dir(&args.output_dir).unwrap();
+
     let files = collect_files(&args.directory)?;
-    for file in files {
-        dbg!(file);
-    }
+    build_services(&files, &args.project, &args.output_dir);
 
     Ok(())
 }

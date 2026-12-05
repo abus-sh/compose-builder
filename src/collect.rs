@@ -22,6 +22,16 @@ pub enum Specialisation {
     All,
 }
 
+impl Specialisation {
+    pub fn to_file_part(&self) -> &str {
+        match self {
+            Self::Development => ".dev",
+            Self::Production => ".prod",
+            Self::All => "",
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub struct FileInfo {
     pub service_name: String,
